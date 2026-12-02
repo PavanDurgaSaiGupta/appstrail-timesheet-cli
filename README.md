@@ -54,11 +54,17 @@ appstrail-timesheet/
 
 ## Installation & First-Time Connection
 
-### 1. Install the CLI Package
+### 1. Install Directly from GitHub (or Clone)
 
+**One-command pip install from GitHub:**
 ```bash
-git clone <path-to-this-repo>/appstrail-timesheet
-cd appstrail-timesheet/agent-harness
+pip install "git+https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git#subdirectory=agent-harness"
+```
+
+**Or clone & install in editable mode (recommended for AI agent plugins):**
+```bash
+git clone https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git
+cd appstrail-timesheet-cli/agent-harness
 pip install -e .
 ```
 
