@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "appstrail-timesheet": {
+      "command": "python",
+      "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"],
+      "env": {
+        "APPSTRAIL_TOKEN": "YOUR_REFRESH_TOKEN_HERE"
+      }
+    }
+  }
+}

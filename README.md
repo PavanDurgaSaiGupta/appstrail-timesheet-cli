@@ -103,6 +103,55 @@ cli-anything-appstrail auth status
 
 ---
 
+## Connectors: MCP, Web ChatGPT & Gemini
+
+This package ships **two connector servers** in addition to the CLI:
+1. **`cli-anything-appstrail-mcp`** — Model Context Protocol (MCP) server (`stdio`, `sse`, and `streamable-http`).
+2. **`cli-anything-appstrail-api`** — FastAPI REST server with **OpenAPI 3.1** schema (`connectors/openapi.json`) and Bearer token auth.
+
+### 1. MCP (Claude Desktop, Cursor, Antigravity, Gemini CLI, VS Code)
+
+Copy `connectors/mcp_stdio.json` into your client's MCP config (`claude_desktop_config.json`, `.cursor/mcp.json`, Gemini CLI `settings.json`, etc.):
+
+```json
+{
+  "mcpServers": {
+    "appstrail-timesheet": {
+      "command": "python",
+      "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"],
+      "env": {
+        "APPSTRAIL_TOKEN": "YOUR_REFRESH_TOKEN_HERE"
+      }
+    }
+  }
+}
+```
+*(Or omit `env` if you already ran `cli-anything-appstrail auth login` / `auth connect` locally — it will reuse `~/.config/cli-anything-appstrail/session.json`, or prompt you via `auth_connect` / `auth_login` tool calls.)*
+
+**Remote / Web MCP (`streamable-http`):**
+```bash
+python -m cli_anything.appstrail.mcp_server --transport streamable-http --host 0.0.0.0 --port 8000
+```
+Point your MCP-compatible web client (e.g. ChatGPT MCP / remote MCP connector) at `https://<your-public-https-url>/mcp` (see `connectors/mcp_http.json`).
+
+### 2. Web ChatGPT (Custom GPT Actions)
+
+1. Start the OpenAPI REST server locally (or deploy it to any Python host):
+   ```bash
+   python -m cli_anything.appstrail.http_server --host 127.0.0.1 --port 8080
+   ```
+2. Expose it over HTTPS if running locally (e.g., `cloudflared tunnel --url http://127.0.0.1:8080` or `ngrok http 8080`).
+3. In **ChatGPT Web → Explore GPTs → Create → Configure → Actions**:
+   - Paste `connectors/openapi.json` (or import from `https://<your-https-url>/openapi.json`), and set the `servers` URL to your HTTPS URL.
+   - Set **Authentication** to **API Key** → **Auth Type: Bearer**, and paste your token from `cli-anything-appstrail auth token`.
+
+### 3. Google Gemini (Gemini CLI & Gemini Web / Extensions)
+
+- **Gemini CLI / Antigravity:** Add `connectors/mcp_stdio.json` to your MCP servers, or point Gemini at `skills/cli-anything-appstrail/SKILL.md`.
+- **Gemini Extensions / Function Calling / Vertex:** Import `connectors/openapi.json` against your running `cli-anything-appstrail-api` HTTPS endpoint with `Authorization: Bearer <REFRESH_TOKEN>`.
+
+---
+
 ## Complete Command Reference
 
 ### Authentication (`auth`)

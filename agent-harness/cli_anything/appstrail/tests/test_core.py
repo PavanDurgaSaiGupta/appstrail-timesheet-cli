@@ -92,3 +92,23 @@ def test_unauthenticated_client_raises_auth_required(tmp_path, monkeypatch):
     with pytest.raises(AuthError) as exc_info:
         client.ensure_token()
     assert exc_info.value.code == "AUTH_REQUIRED"
+
+
+def test_http_server_health_and_openapi():
+    from fastapi.testclient import TestClient
+    from cli_anything.appstrail.http_server import app
+
+    tc = TestClient(app)
+    res = tc.get("/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ok"
+    schema = tc.get("/openapi.json").json()
+    assert "/timesheets" in schema["paths"]
+    assert "/timesheets/week" in schema["paths"]
+
+
+def test_mcp_server_registers_tools():
+    from cli_anything.appstrail.mcp_server import mcp
+
+    assert mcp is not None
+    assert hasattr(mcp, "tool")
