@@ -1,0 +1,94 @@
+"""Unit tests for cli_anything.appstrail."""
+
+from datetime import date, datetime, timezone
+import pytest
+
+from cli_anything.appstrail.core.portal import (
+    _compute_hours_from_times,
+    date_to_ist_midnight,
+    iso_week_str,
+    parse_date_str,
+    timestamp_to_ist_date,
+    week_bounds,
+)
+from cli_anything.appstrail.utils.firebase_client import (
+    AppstrailClient,
+    AuthError,
+    decode_doc,
+    decode_value,
+    encode_doc,
+    encode_value,
+)
+
+
+def test_encode_decode_primitives():
+    assert decode_value(encode_value(None)) is None
+    assert decode_value(encode_value(True)) is True
+    assert decode_value(encode_value(42)) == 42
+    assert decode_value(encode_value(3.5)) == 3.5
+    assert decode_value(encode_value("hello")) == "hello"
+
+
+def test_encode_decode_nested():
+    payload = {"tags": ["a", "b"], "meta": {"count": 2, "active": False}}
+    encoded = encode_value(payload)
+    assert decode_value(encoded) == payload
+
+
+def test_decode_doc_extracts_id():
+    raw = {
+        "name": "projects/p/databases/(default)/documents/timesheets/abc123",
+        "fields": {"hours": {"integerValue": "8"}, "billable": {"booleanValue": True}},
+    }
+    doc = decode_doc(raw)
+    assert doc == {"id": "abc123", "hours": 8, "billable": True}
+
+
+def test_encode_doc_excludes_id():
+    encoded = encode_doc({"id": "abc123", "hours": 4})
+    assert "id" not in encoded["fields"]
+    assert encoded["fields"]["hours"] == {"integerValue": "4"}
+
+
+def test_ist_midnight_roundtrip():
+    d = date(2026, 10, 12)
+    dt = date_to_ist_midnight(d)
+    utc_str = dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert utc_str == "2026-10-11T18:30:00Z"
+    assert timestamp_to_ist_date(utc_str) == d
+
+
+def test_iso_week_and_bounds():
+    assert iso_week_str(date(2026, 10, 12)) == "2026-W42"
+    wk, mon, sun = week_bounds("2026-W42")
+    assert wk == "2026-W42"
+    assert mon == date(2026, 10, 12)
+    assert sun == date(2026, 10, 18)
+
+
+def test_invalid_week_raises():
+    with pytest.raises(ValueError):
+        week_bounds("2026-99")
+
+
+def test_parse_date_str():
+    assert parse_date_str("2026-12-02") == date(2026, 12, 2)
+    with pytest.raises(ValueError):
+        parse_date_str("not-a-date")
+
+
+def test_compute_hours_from_times():
+    assert _compute_hours_from_times("09:00", "13:00") == 4.0
+    assert _compute_hours_from_times("13:00", "18:30") == 5.5
+    with pytest.raises(ValueError):
+        _compute_hours_from_times("14:00", "13:00")
+
+
+def test_unauthenticated_client_raises_auth_required(tmp_path, monkeypatch):
+    monkeypatch.delenv("APPSTRAIL_TOKEN", raising=False)
+    monkeypatch.delenv("APPSTRAIL_EMAIL", raising=False)
+    monkeypatch.delenv("APPSTRAIL_PASSWORD", raising=False)
+    client = AppstrailClient(session_path=tmp_path / "missing_session.json")
+    with pytest.raises(AuthError) as exc_info:
+        client.ensure_token()
+    assert exc_info.value.code == "AUTH_REQUIRED"

@@ -1,0 +1,8 @@
+{
+  "name": "cli-anything-appstrail",
+  "version": "1.0.0",
+  "description": "Agent-native CLI & plugin for Appstrail Team & Timesheets (https://timesheet.appstrail.in)",
+  "skills": [
+    "./skills/cli-anything-appstrail"
+  ]
+}

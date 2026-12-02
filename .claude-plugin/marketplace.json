@@ -1,0 +1,13 @@
+{
+  "name": "appstrail-timesheet-plugins",
+  "owner": {
+    "name": "Appstrail CLI Contributors"
+  },
+  "plugins": [
+    {
+      "name": "cli-anything-appstrail",
+      "source": "./",
+      "description": "CLI & AI agent plugin for Appstrail Team & Timesheets (https://timesheet.appstrail.in)"
+    }
+  ]
+}
