@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 import requests
+
+_ISSUE_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,20}-\d{1,10}$")
 
 
 class JiraError(RuntimeError):
@@ -24,9 +28,14 @@ class JiraClient:
         api_token: str,
         timeout: int = 15,
     ):
-        self.base_url = base_url.strip().rstrip("/")
-        if not self.base_url.startswith("http"):
-            self.base_url = f"https://{self.base_url}"
+        raw_url = base_url.strip().rstrip("/")
+        if not raw_url.startswith("http"):
+            raw_url = f"https://{raw_url}"
+        parsed = urlparse(raw_url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not host or host in ("localhost", "127.0.0.1", "0.0.0.0") or host.startswith(("169.254.", "10.", "192.168.")):
+            raise JiraError("Jira Site URL must be a valid public https:// Atlassian domain.")
+        self.base_url = f"https://{parsed.netloc}"
         self.email = email.strip()
         self.api_token = api_token.strip()
         self.timeout = timeout
@@ -97,6 +106,8 @@ class JiraClient:
     def get_issue(self, issue_key: str) -> Dict[str, Any]:
         """Get read-only details of a single Jira issue by key (e.g. RPTOP-483)."""
         key = issue_key.strip().upper()
+        if not _ISSUE_KEY_RE.match(key):
+            raise JiraError(f"Invalid Jira issue key '{issue_key}'. Expected format like RPTOP-483.")
         data = self._get(
             f"/rest/api/3/issue/{key}",
             params={"fields": "summary,status,issuetype,priority,assignee,updated,project,description"},

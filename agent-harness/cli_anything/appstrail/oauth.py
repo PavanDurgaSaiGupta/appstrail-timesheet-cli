@@ -8,6 +8,7 @@ import hmac
 import html
 import json
 import os
+import secrets
 import time
 import urllib.parse
 from typing import Any, Dict, Optional, Tuple
@@ -20,11 +21,23 @@ from cli_anything.appstrail.utils.firebase_client import AppstrailClient, AuthEr
 
 router = APIRouter()
 
-# Signing key for stateless auth codes and v2 token bundles on serverless
-_SIGNING_SECRET = os.environ.get(
-    "APPSTRAIL_OAUTH_SECRET",
-    "appstrail-mcp-stateless-pkce-v1-" + os.environ.get("APPSTRAIL_FIREBASE_API_KEY", "default"),
-).encode("utf-8")
+# Signing key for stateless auth codes and v2 token bundles.
+# Set APPSTRAIL_OAUTH_SECRET in production (Vercel Env Vars); ephemeral random fallback for local dev.
+_EPHEMERAL_FALLBACK = secrets.token_hex(32)
+
+
+def _get_signing_secret() -> bytes:
+    return os.environ.get("APPSTRAIL_OAUTH_SECRET", _EPHEMERAL_FALLBACK).encode("utf-8")
+
+
+def _validate_redirect_uri(uri: str) -> str:
+    parsed = urllib.parse.urlparse(uri.strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "https" and host:
+        return uri.strip()
+    if parsed.scheme == "http" and host in ("localhost", "127.0.0.1"):
+        return uri.strip()
+    raise HTTPException(status_code=400, detail="Invalid redirect_uri: must be https:// (or http://localhost).")
 
 
 def _b64u_encode(data: bytes) -> str:
@@ -39,7 +52,7 @@ def _b64u_decode(text: str) -> bytes:
 def _sign_code(payload: Dict[str, Any]) -> str:
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     body = _b64u_encode(raw)
-    sig = hmac.new(_SIGNING_SECRET, body.encode("ascii"), hashlib.sha256).digest()
+    sig = hmac.new(_get_signing_secret(), body.encode("ascii"), hashlib.sha256).digest()
     return f"{body}.{_b64u_encode(sig)}"
 
 
@@ -47,7 +60,7 @@ def _verify_code(code: str, check_exp: bool = True) -> Dict[str, Any]:
     if "." not in code:
         raise ValueError("Invalid code.")
     body, sig_b64 = code.split(".", 1)
-    expected = hmac.new(_SIGNING_SECRET, body.encode("ascii"), hashlib.sha256).digest()
+    expected = hmac.new(_get_signing_secret(), body.encode("ascii"), hashlib.sha256).digest()
     if not hmac.compare_digest(expected, _b64u_decode(sig_b64)):
         raise ValueError("Invalid signature.")
     payload = json.loads(_b64u_decode(body).decode("utf-8"))
@@ -337,13 +350,14 @@ def oauth_authorize_get(
     code_challenge_method: str = Query("S256"),
     client_id: str = Query(""),
 ) -> HTMLResponse:
+    safe_redirect = _validate_redirect_uri(redirect_uri)
     return HTMLResponse(
         _render_login_html(
             title="Timesheets - Jira",
             subtitle="Authorize your AI assistant to access Appstrail Timesheets & read-only Jira.",
             action="/oauth/authorize",
             hidden_fields={
-                "redirect_uri": redirect_uri,
+                "redirect_uri": safe_redirect,
                 "state": state,
                 "code_challenge": code_challenge,
                 "code_challenge_method": code_challenge_method,
@@ -366,6 +380,7 @@ def oauth_authorize_post(
     code_challenge_method: str = Form("S256"),
     client_id: str = Form(""),
 ):
+    safe_redirect = _validate_redirect_uri(redirect_uri)
     try:
         bundle, _, _ = _authenticate_and_bundle(
             email, password, jira_url, jira_email, jira_token
@@ -378,7 +393,7 @@ def oauth_authorize_post(
                 error=str(exc),
                 action="/oauth/authorize",
                 hidden_fields={
-                    "redirect_uri": redirect_uri,
+                    "redirect_uri": safe_redirect,
                     "state": state,
                     "code_challenge": code_challenge,
                     "code_challenge_method": code_challenge_method,
@@ -391,17 +406,17 @@ def oauth_authorize_post(
     code = _sign_code(
         {
             "rt": bundle,
-            "redirect_uri": redirect_uri,
+            "redirect_uri": safe_redirect,
             "cc": code_challenge,
             "ccm": code_challenge_method,
             "exp": time.time() + 300,
         }
     )
-    sep = "&" if "?" in redirect_uri else "?"
+    sep = "&" if "?" in safe_redirect else "?"
     params = {"code": code}
     if state:
         params["state"] = state
-    return RedirectResponse(url=f"{redirect_uri}{sep}{urllib.parse.urlencode(params)}", status_code=302)
+    return RedirectResponse(url=f"{safe_redirect}{sep}{urllib.parse.urlencode(params)}", status_code=302)
 
 
 @router.post("/oauth/token", include_in_schema=False)

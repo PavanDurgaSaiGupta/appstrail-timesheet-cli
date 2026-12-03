@@ -56,9 +56,9 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Appstrail-Token"],
 )
 
 
@@ -95,7 +95,12 @@ async def _token_context_middleware(request: Request, call_next):
     reset_tok = request_token_var.set(rt_val)
     reset_jira = jira_creds_var.set(jira_creds)
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
     finally:
         jira_creds_var.reset(reset_jira)
         request_token_var.reset(reset_tok)

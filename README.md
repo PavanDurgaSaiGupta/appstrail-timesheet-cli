@@ -38,10 +38,10 @@ A hosted, stateless instance is live at **`https://appstrail-timesheet.vercel.ap
    ```text
    https://appstrail-timesheet.vercel.app/mcp/
    ```
-3. Click **Next**.
+3. Click **Next** (if Gemini asks for OAuth credentials under **Additional settings**, enter Client ID `timesheets-jira` and Client secret `timesheets-jira-secret`).
 4. Gemini will automatically redirect you to the **Timesheets - Jira** sign-in page:
    - Enter your **Appstrail email & password**.
-   - *(Optional, for read-only Jira tickets):* Enter your **Jira API Token** (click **Create token** right on the page to open `id.atlassian.com/manage-profile/security/api-tokens`).
+   - *(Optional, for read-only Jira tickets):* Enter your **Classic Jira API Token** (click **Create token** right on the page to open `id.atlassian.com/manage-profile/security/api-tokens`).
    - Click **Sign In & Connect** — you'll be redirected back to Gemini with both Timesheets and read-only Jira (`jira_my_issues`, `jira_get_issue`, `jira_search`) enabled!
 
 > **Alternative (Direct Token URL):** If your client doesn't trigger OAuth automatically, open **[https://appstrail-timesheet.vercel.app/](https://appstrail-timesheet.vercel.app/)**, sign in with your Appstrail credentials, click **Copy** next to **Gemini Web MCP URL**, and paste `https://appstrail-timesheet.vercel.app/mcp/?token=...`.
@@ -252,3 +252,19 @@ cd agent-harness
 pip install -e ".[dev]"
 python -m pytest cli_anything/appstrail/tests/test_core.py -v
 ```
+
+---
+
+## 6. Safety Rules (What To Do & What Not To Do)
+
+### Do
+- **Use your own credentials:** Every colleague should sign in with their own Appstrail & Jira account.
+- **Use Classic Jira API tokens:** Create a classic token at `id.atlassian.com/manage-profile/security/api-tokens` (our MCP server enforces strictly read-only `GET` requests).
+- **Review drafts before submitting:** Log entries as `draft` first, verify hours/project, then submit.
+- **Prefer OAuth (`https://appstrail-timesheet.vercel.app/mcp/`)** over sharing raw `?token=` URLs.
+
+### Do Not
+- **Never share your `v2...` token or `?token=...` URL** in screenshots, public chats, or GitHub repos.
+- **Never commit `.env`, `session.json`, or tokens** to Git.
+- **Do not use scoped Jira tokens** against `appstrail.atlassian.net/rest/api/3/...` (use Classic tokens).
+- **Do not attempt to bypass organization admin restrictions.**

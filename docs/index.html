@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MARK II // Timesheets - Jira — Setup &amp; Connector Guide</title>
+  <title>MARK III // Timesheets - Jira — Setup &amp; Connector Guide</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -25,7 +25,7 @@
       <div class="brand">
         <span class="arc-dot" aria-hidden="true"></span>
         <div>
-          <span class="brand-tag">STARK // MK-II TITANIUM CHASSIS</span>
+          <span class="brand-tag">STARK // MK-III MAROON · SILVER · DENIM</span>
           <span class="brand-name">TIMESHEETS - JIRA</span>
         </div>
       </div>
@@ -41,7 +41,7 @@
     <!-- Hero Telemetry Panel -->
     <section class="hero panel">
       <div class="telemetry-bar">
-        <span>FRAME: MK-II // 35MM-TI</span>
+        <span>FRAME: MK-III // 35MM-DENIM</span>
         <span>STATUS: ONLINE</span>
         <span>MCP: 24 TOOLS (TIMESHEETS + READ-ONLY JIRA)</span>
       </div>
@@ -124,10 +124,13 @@
             </div>
           </li>
           <li>
-            <strong>Authorize via OAuth:</strong> Click <strong>Next</strong>. Gemini redirects you to our <strong>Timesheets - Jira</strong> sign-in page. Enter your Appstrail email &amp; password (plus your optional Jira API Token from <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com</a>) and click <strong>Sign In &amp; Connect</strong>.
+            <strong>Under Additional settings (OAuth):</strong> Enter Client ID <code>timesheets-jira</code> and Client secret <code>timesheets-jira-secret</code>, then click <strong>Next</strong>.
           </li>
           <li>
-            <strong>Alternative (Direct Token URL):</strong> Open <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a>, sign in, and copy your <code>?token=...</code> URL directly into Gemini.
+            <strong>Sign In on Redirect:</strong> Enter your Appstrail email &amp; password (plus your optional Classic Jira API Token from <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com</a>) and click <strong>Sign In &amp; Connect</strong>.
+          </li>
+          <li>
+            <strong>Alternative (Direct Token URL):</strong> Open <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a>, sign in, and copy your <code>?token=v2...</code> URL directly into Gemini (leave Client ID/Secret blank).
           </li>
         </ol>
       </div>
@@ -280,10 +283,37 @@
         </div>
       </div>
     </section>
+    <!-- Safety Rules Section -->
+    <section class="panel">
+      <div class="section-head">
+        <span class="step-badge">04 // SAFETY PROTOCOL</span>
+        <h2>Safety Rules: What To Do &amp; What Not To Do</h2>
+      </div>
+      <div class="two-col">
+        <div class="subcard safety-do">
+          <h3>DO (Recommended Practices)</h3>
+          <ul class="tool-list">
+            <li><strong>Use your own credentials:</strong> Every team member should sign in at <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a> or via OAuth with their own Appstrail &amp; Jira account.</li>
+            <li><strong>Use Classic Jira API tokens:</strong> Create a classic token at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com</a> (read-only access is enforced by the MCP server).</li>
+            <li><strong>Review drafts before submitting:</strong> Let the AI log entries as <code>draft</code> first, verify hours/projects, then run <code>timesheet_submit</code>.</li>
+            <li><strong>Prefer OAuth over raw URLs:</strong> Use <code>https://appstrail-timesheet.vercel.app/mcp/</code> with OAuth when supported.</li>
+          </ul>
+        </div>
+        <div class="subcard safety-dont">
+          <h3>DO NOT (Security Boundaries)</h3>
+          <ul class="tool-list">
+            <li><strong>Never share your token or <code>?token=v2...</code> URL:</strong> Treat it like your password — anyone with it can access your timesheets and Jira read-only view.</li>
+            <li><strong>Never commit secrets to Git:</strong> Keep <code>.env</code>, <code>session.json</code>, and API tokens out of repositories, screenshots, and public chats.</li>
+            <li><strong>Do not use scoped Jira tokens:</strong> Scoped tokens fail against <code>appstrail.atlassian.net/rest/api/3/...</code>; use a Classic API token.</li>
+            <li><strong>Do not bypass org policies:</strong> Respect your organization's Atlassian and Appstrail access controls at all times.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer container">
-    <span>MARK II TITANIUM EDITION // BUILT FOR APPSTRAIL TEAM</span>
+    <span>MARK III EDITION // APPSTRAIL TIMESHEETS - JIRA</span>
     <a href="https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli" target="_blank" rel="noopener">View Source on GitHub</a>
   </footer>
 

@@ -160,6 +160,12 @@ def test_http_server_health_openapi_and_stateless_mcp(monkeypatch):
         get_mcp = tc.get("/mcp/", headers={"Authorization": "Bearer sample-refresh-token"})
         assert get_mcp.status_code == 405
 
+        # Open-redirect guard on /oauth/authorize & security headers
+        bad_redir = tc.get("/oauth/authorize?redirect_uri=http://evil.com/steal")
+        assert bad_redir.status_code == 400
+        assert bad_redir.headers.get("x-content-type-options") == "nosniff"
+        assert bad_redir.headers.get("x-frame-options") == "DENY"
+
         # Authenticated /mcp/ succeeds
         mcp_res = tc.post(
             "/mcp/",
@@ -202,6 +208,26 @@ def test_v2_token_bundle_and_jira_auth_required(monkeypatch):
     monkeypatch.delenv("JIRA_API_TOKEN", raising=False)
     res = jira_my_issues()
     assert res["code"] == "JIRA_AUTH_REQUIRED"
+
+
+def test_security_guards_redirect_ssrf_and_issue_key():
+    from fastapi import HTTPException
+    from cli_anything.appstrail.core.jira import JiraClient, JiraError
+    from cli_anything.appstrail.oauth import _validate_redirect_uri
+
+    # SSRF guard on JiraClient
+    with pytest.raises(JiraError):
+        JiraClient("http://169.254.169.254", "u@appstrail.com", "tok")
+
+    # Path traversal guard on get_issue
+    jc = JiraClient("https://appstrail.atlassian.net", "u@appstrail.com", "tok")
+    with pytest.raises(JiraError):
+        jc.get_issue("../../etc/passwd")
+
+    # Open-redirect guard
+    with pytest.raises(HTTPException) as exc_info:
+        _validate_redirect_uri("http://evil.com/steal")
+    assert exc_info.value.status_code == 400
 
 
 def test_mcp_server_registers_tools():
