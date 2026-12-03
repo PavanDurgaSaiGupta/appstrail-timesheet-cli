@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MARK II // Timesheets - Jira — Setup &amp; Connector Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Vintage 35mm film grain & viewfinder vignette overlays -->
+  <div class="film-grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Viewfinder corner brackets -->
+  <div class="vf-corner vf-tl" aria-hidden="true"></div>
+  <div class="vf-corner vf-tr" aria-hidden="true"></div>
+  <div class="vf-corner vf-bl" aria-hidden="true"></div>
+  <div class="vf-corner vf-br" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="arc-dot" aria-hidden="true"></span>
+        <div>
+          <span class="brand-tag">STARK // MK-II TITANIUM CHASSIS</span>
+          <span class="brand-name">TIMESHEETS - JIRA</span>
+        </div>
+      </div>
+      <nav class="quick-links">
+        <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener" class="btn-outline">Login / Get Token</a>
+        <a href="https://timesheet.appstrail.in/timesheets" target="_blank" rel="noopener" class="btn-outline">Appstrail Portal</a>
+        <a href="https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli" target="_blank" rel="noopener" class="btn-primary">GitHub Repo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero Telemetry Panel -->
+    <section class="hero panel">
+      <div class="telemetry-bar">
+        <span>FRAME: MK-II // 35MM-TI</span>
+        <span>STATUS: ONLINE</span>
+        <span>MCP: 24 TOOLS (TIMESHEETS + READ-ONLY JIRA)</span>
+      </div>
+      <h1>Appstrail Timesheets &amp; Read-Only Jira Connector</h1>
+      <p class="lead">
+        Connect <strong>Gemini</strong>, <strong>Claude</strong>, <strong>ChatGPT</strong>, or your <strong>coding harness</strong> directly to
+        <code>timesheet.appstrail.in</code> and <code>appstrail.atlassian.net</code> (read-only) — zero local server required.
+      </p>
+
+      <div class="endpoint-grid">
+        <div class="endpoint-card">
+          <span class="ep-label">LIVE MCP SERVER (OAuth 2.0)</span>
+          <div class="copy-box">
+            <code id="epMcp">https://appstrail-timesheet.vercel.app/mcp/</code>
+            <button type="button" class="copy-btn" data-copy="epMcp">Copy</button>
+          </div>
+        </div>
+        <div class="endpoint-card">
+          <span class="ep-label">WEB LOGIN &amp; TOKEN PORTAL</span>
+          <div class="copy-box">
+            <code id="epPortal">https://appstrail-timesheet.vercel.app/</code>
+            <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener" class="open-btn">Open</a>
+          </div>
+        </div>
+        <div class="endpoint-card">
+          <span class="ep-label">OPENAPI 3.1 SCHEMA (CHATGPT ACTIONS)</span>
+          <div class="copy-box">
+            <code id="epOpenapi">https://appstrail-timesheet.vercel.app/openapi.json</code>
+            <button type="button" class="copy-btn" data-copy="epOpenapi">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prerequisites / Token Helper -->
+    <section class="panel">
+      <div class="section-head">
+        <span class="step-badge">00 // CREDENTIALS</span>
+        <h2>Before You Connect (1-Minute Prep)</h2>
+      </div>
+      <div class="two-col">
+        <div class="subcard">
+          <h3>1. Appstrail Timesheets Account</h3>
+          <p>Use your regular email &amp; password from <a href="https://timesheet.appstrail.in/timesheets" target="_blank" rel="noopener">timesheet.appstrail.in</a>. Your password is never stored — only an encrypted/signed session token is issued.</p>
+        </div>
+        <div class="subcard">
+          <h3>2. Atlassian Jira API Token (Optional, Read-Only)</h3>
+          <p>To let Gemini/Claude read your Jira tickets without admin OAuth blocks, create a personal API token and paste it during sign-in.</p>
+          <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener" class="btn-inline">Create Atlassian API Token →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Platform Setup Tabs -->
+    <section class="panel">
+      <div class="section-head">
+        <span class="step-badge">01 // CONNECT</span>
+        <h2>Step-by-Step Setup by Platform</h2>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="gemini" role="tab">Gemini Web</button>
+        <button class="tab" data-tab="claude" role="tab">Claude Web / Desktop</button>
+        <button class="tab" data-tab="chatgpt" role="tab">ChatGPT Web</button>
+        <button class="tab" data-tab="harnesses" role="tab">Antigravity / Codex / Claude Code / Cursor</button>
+        <button class="tab" data-tab="cli" role="tab">Local Python CLI</button>
+      </div>
+
+      <!-- GEMINI WEB -->
+      <div class="tab-panel active" id="tab-gemini">
+        <ol class="steps">
+          <li>
+            <strong>Open Gemini Connectors:</strong> Go to <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> → <strong>Settings / Connectors → Connect to an MCP server</strong>.
+          </li>
+          <li>
+            <strong>Paste the MCP Server URL:</strong>
+            <div class="copy-box">
+              <code id="gemUrl">https://appstrail-timesheet.vercel.app/mcp/</code>
+              <button type="button" class="copy-btn" data-copy="gemUrl">Copy</button>
+            </div>
+          </li>
+          <li>
+            <strong>Authorize via OAuth:</strong> Click <strong>Next</strong>. Gemini redirects you to our <strong>Timesheets - Jira</strong> sign-in page. Enter your Appstrail email &amp; password (plus your optional Jira API Token from <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com</a>) and click <strong>Sign In &amp; Connect</strong>.
+          </li>
+          <li>
+            <strong>Alternative (Direct Token URL):</strong> Open <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a>, sign in, and copy your <code>?token=...</code> URL directly into Gemini.
+          </li>
+        </ol>
+      </div>
+
+      <!-- CLAUDE -->
+      <div class="tab-panel" id="tab-claude">
+        <ol class="steps">
+          <li>Open <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> (or Claude Desktop) → <strong>Settings → Connectors → Add Custom Connector</strong>.</li>
+          <li>
+            Enter the <strong>MCP Server URL</strong>:
+            <div class="copy-box">
+              <code id="claudeUrl">https://appstrail-timesheet.vercel.app/mcp/</code>
+              <button type="button" class="copy-btn" data-copy="claudeUrl">Copy</button>
+            </div>
+          </li>
+          <li>Click <strong>Connect</strong> and sign in on the <strong>Timesheets - Jira</strong> OAuth redirect page (with your Appstrail login + optional Jira API token).</li>
+        </ol>
+      </div>
+
+      <!-- CHATGPT -->
+      <div class="tab-panel" id="tab-chatgpt">
+        <div class="two-col">
+          <div class="subcard">
+            <h3>Method A: ChatGPT MCP Connector</h3>
+            <ol class="steps compact">
+              <li>Open <a href="https://chatgpt.com" target="_blank" rel="noopener">chatgpt.com</a> → <strong>Settings → Connectors → Add MCP Server</strong>.</li>
+              <li>Paste <code>https://appstrail-timesheet.vercel.app/mcp/</code> and complete the OAuth sign-in redirect.</li>
+            </ol>
+          </div>
+          <div class="subcard">
+            <h3>Method B: Custom GPT Actions (OpenAPI)</h3>
+            <ol class="steps compact">
+              <li>Sign in at <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a> and copy your <strong>Portable Bearer Token</strong>.</li>
+              <li>In <strong>Explore GPTs → Create → Configure → Actions</strong>, click <strong>Import from URL</strong>:
+                <div class="copy-box">
+                  <code id="cgptOpenapi">https://appstrail-timesheet.vercel.app/openapi.json</code>
+                  <button type="button" class="copy-btn" data-copy="cgptOpenapi">Copy</button>
+                </div>
+              </li>
+              <li>Set <strong>Authentication → API Key → Auth Type: Bearer</strong> and paste your token.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- CODING HARNESSES -->
+      <div class="tab-panel" id="tab-harnesses">
+        <ol class="steps">
+          <li>
+            <strong>Install the CLI &amp; MCP package:</strong>
+            <div class="copy-box">
+              <code id="pipCmd">pip install "git+https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git#subdirectory=agent-harness"</code>
+              <button type="button" class="copy-btn" data-copy="pipCmd">Copy</button>
+            </div>
+          </li>
+          <li>
+            <strong>Sign in once locally:</strong>
+            <div class="copy-box">
+              <code id="loginCmd">python -m cli_anything.appstrail auth login</code>
+              <button type="button" class="copy-btn" data-copy="loginCmd">Copy</button>
+            </div>
+          </li>
+          <li>
+            <strong>Add to your harness MCP config</strong> (Antigravity, Gemini CLI <code>~/.gemini/settings.json</code>, Cursor <code>.cursor/mcp.json</code>, Claude Desktop):
+            <div class="copy-box">
+              <code id="mcpJson">{"mcpServers":{"timesheets-jira":{"command":"python","args":["-m","cli_anything.appstrail.mcp_server","--transport","stdio"]}}}</code>
+              <button type="button" class="copy-btn" data-copy="mcpJson">Copy</button>
+            </div>
+          </li>
+          <li>
+            <strong>Claude Code one-liner:</strong>
+            <div class="copy-box">
+              <code id="ccCmd">claude mcp add timesheets-jira -- python -m cli_anything.appstrail.mcp_server --transport stdio</code>
+              <button type="button" class="copy-btn" data-copy="ccCmd">Copy</button>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <!-- LOCAL CLI -->
+      <div class="tab-panel" id="tab-cli">
+        <ol class="steps">
+          <li>Install via <code>pip install "git+https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git#subdirectory=agent-harness"</code>.</li>
+          <li>Launch the interactive REPL: <code>python -m cli_anything.appstrail</code></li>
+          <li>Check this week's hours: <code>python -m cli_anything.appstrail timesheet week</code></li>
+          <li>Log time: <code>python -m cli_anything.appstrail timesheet log --project "Raymond CR" --date today --hours 8 -d "Your work notes"</code></li>
+          <li>Submit week: <code>python -m cli_anything.appstrail timesheet submit --week current</code></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- MCP URL Builder -->
+    <section class="panel">
+      <div class="section-head">
+        <span class="step-badge">02 // TOKEN BUILDER</span>
+        <h2>Optional: Build Direct Token MCP URL</h2>
+      </div>
+      <p class="muted">If you copied a token from <a href="https://appstrail-timesheet.vercel.app/" target="_blank" rel="noopener">appstrail-timesheet.vercel.app</a>, paste it below to generate your direct URL:</p>
+      <div class="builder-row">
+        <input id="tokenInput" type="password" placeholder="Paste your token (v2... or refresh token)" />
+        <div class="copy-box">
+          <code id="builtUrl">https://appstrail-timesheet.vercel.app/mcp/</code>
+          <button type="button" class="copy-btn" data-copy="builtUrl">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Available Tools Matrix -->
+    <section class="panel">
+      <div class="section-head">
+        <span class="step-badge">03 // CAPABILITIES</span>
+        <h2>24 Available MCP Tools</h2>
+      </div>
+      <div class="tools-grid">
+        <div class="subcard">
+          <h3>Timesheets (9)</h3>
+          <ul class="tool-list">
+            <li><code>timesheet_week</code> — Mon–Sun hours summary</li>
+            <li><code>timesheet_list</code> — Filter by week, dates, status</li>
+            <li><code>timesheet_get</code> — Inspect single entry</li>
+            <li><code>timesheet_log</code> — Hourly or start/end time + Jira</li>
+            <li><code>timesheet_bulk_log</code> — Fill a date range</li>
+            <li><code>timesheet_copy_week</code> — Copy last week → this week</li>
+            <li><code>timesheet_update</code> — Edit draft/rejected entries</li>
+            <li><code>timesheet_delete</code> — Delete draft/rejected entries</li>
+            <li><code>timesheet_submit</code> — Submit week or entry</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3>Jira — Read-Only (3)</h3>
+          <ul class="tool-list">
+            <li><code>jira_my_issues</code> — Your assigned/updated tickets</li>
+            <li><code>jira_get_issue</code> — Read ticket details &amp; URL</li>
+            <li><code>jira_search</code> — Read-only JQL search</li>
+          </ul>
+          <h3 class="mt">Auth &amp; Dashboard (4)</h3>
+          <ul class="tool-list">
+            <li><code>get_dashboard</code> — Projects, allocation %, week</li>
+            <li><code>auth_status</code> / <code>auth_login</code> / <code>auth_connect</code></li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3>Projects, Requests &amp; Profile (8)</h3>
+          <ul class="tool-list">
+            <li><code>project_list</code> / <code>project_get</code></li>
+            <li><code>allocation_list</code> — Active &amp; past allocations</li>
+            <li><code>request_list</code> / <code>request_create</code> / <code>request_cancel</code></li>
+            <li><code>profile_show</code> / <code>profile_update</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <span>MARK II TITANIUM EDITION // BUILT FOR APPSTRAIL TEAM</span>
+    <a href="https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli" target="_blank" rel="noopener">View Source on GitHub</a>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

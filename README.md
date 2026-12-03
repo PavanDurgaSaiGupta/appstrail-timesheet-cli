@@ -1,9 +1,12 @@
 # Timesheets - Jira — CLI, MCP & AI Connector
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Setup Guide](https://img.shields.io/badge/Setup%20Guide-GitHub%20Pages-38bdf8.svg)](https://pavandurgasaigupta.github.io/appstrail-timesheet-cli/)
 [![Live on Vercel](https://img.shields.io/badge/Vercel-Live%20MCP%20%26%20API-black.svg)](https://appstrail-timesheet.vercel.app/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-OAuth%202.0%20%7C%20Streamable%20HTTP%20%7C%20stdio-green.svg)](https://modelcontextprotocol.io/)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-orange.svg)](https://appstrail-timesheet.vercel.app/openapi.json)
+
+> **Interactive Setup & Connector Guide:** **[https://pavandurgasaigupta.github.io/appstrail-timesheet-cli/](https://pavandurgasaigupta.github.io/appstrail-timesheet-cli/)**
 
 An agent-native CLI, interactive REPL, **OAuth 2.0 MCP server (`Timesheets - Jira`)**, and **OpenAPI 3.1 REST connector** for **Appstrail Team & Timesheets** (`https://timesheet.appstrail.in`) + **read-only Atlassian Jira**, built following the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) harness architecture.
 
