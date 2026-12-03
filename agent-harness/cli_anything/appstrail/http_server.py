@@ -4,29 +4,45 @@ from __future__ import annotations
 
 import argparse
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from cli_anything.appstrail import __version__
 from cli_anything.appstrail.core import portal
+from cli_anything.appstrail.mcp_server import get_stateless_mcp_app, mcp as mcp_server, request_token_var
 from cli_anything.appstrail.utils.firebase_client import (
     AppstrailClient,
     AuthError,
     FirestoreError,
 )
 
+_mcp_app = get_stateless_mcp_app()
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    sm = getattr(mcp_server, "session_manager", None)
+    if sm is not None:
+        async with sm.run():
+            yield
+    else:
+        yield
+
+
 app = FastAPI(
     title="Appstrail Timesheets Connector API",
     version=__version__,
     description=(
-        "REST / OpenAPI 3.1 connector for Appstrail Team & Timesheets "
-        "(https://timesheet.appstrail.in). Compatible with ChatGPT Custom GPT Actions, "
-        "Google Gemini Extensions, and any OpenAPI tool runner."
+        "REST / OpenAPI 3.1 & MCP connector for Appstrail Team & Timesheets "
+        "(https://timesheet.appstrail.in). Compatible with Gemini Web Connectors (/mcp), "
+        "ChatGPT Custom GPT Actions (/openapi.json), and any HTTP/MCP client."
     ),
+    lifespan=_lifespan,
 )
 
 app.add_middleware(
@@ -38,17 +54,43 @@ app.add_middleware(
 )
 
 
-def _get_client(authorization: Optional[str] = Header(default=None)) -> AppstrailClient:
-    """Resolve an AppstrailClient from Bearer refresh token or local cached session."""
-    client = AppstrailClient()
+@app.middleware("http")
+async def _token_context_middleware(request: Request, call_next):
+    auth_header = request.headers.get("authorization", "")
+    token_val: Optional[str] = None
+    if auth_header.lower().startswith("bearer "):
+        token_val = auth_header.split(" ", 1)[1].strip() or None
+    if not token_val:
+        token_val = request.headers.get("x-appstrail-token") or request.query_params.get("token")
+    reset_tok = request_token_var.set(token_val)
+    try:
+        return await call_next(request)
+    finally:
+        request_token_var.reset(reset_tok)
+
+
+app.mount("/mcp", _mcp_app)
+
+
+def _get_client(
+    authorization: Optional[str] = Header(default=None),
+    x_appstrail_token: Optional[str] = Header(default=None),
+) -> AppstrailClient:
+    """Resolve an AppstrailClient from Bearer/X-Appstrail-Token header or local/env session."""
+    token: Optional[str] = None
     if authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-        if token:
-            try:
-                client.connect_with_token(token)
-            except AuthError as exc:
-                raise HTTPException(status_code=401, detail=str(exc)) from exc
-    return client
+        token = authorization.split(" ", 1)[1].strip() or None
+    elif x_appstrail_token:
+        token = x_appstrail_token.strip() or None
+
+    if token:
+        client = AppstrailClient(persist=False)
+        try:
+            client.connect_with_token(token)
+        except AuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        return client
+    return AppstrailClient()
 
 
 def _run(fn):

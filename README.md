@@ -151,6 +151,22 @@ If your ChatGPT workspace supports MCP Connectors:
    ```
 2. Expose port `8000` over HTTPS (`cloudflared tunnel --url http://127.0.0.1:8000`) and connect ChatGPT to `https://<your-https-url>/mcp`.
 
+### Option C — Free Always-On Cloud Hosting on Vercel (Zero Local Process)
+
+Deploy this repo directly to **Vercel** (free Hobby tier) to get a permanent `https://...vercel.app/mcp` URL for **Gemini Web Connectors** and `https://...vercel.app/openapi.json` for **ChatGPT Custom GPT Actions**:
+
+1. Go to [vercel.com/new](https://vercel.com/new) and import `PavanDurgaSaiGupta/appstrail-timesheet-cli`.
+2. Click **Deploy** (Vercel automatically detects `vercel.json`, `requirements.txt`, and `api/index.py`).
+3. **Connect from Gemini Web (`gemini.google.com`):**
+   - Open **Connectors → Connect to an MCP server**.
+   - **MCP server URL:**
+     - If you set `APPSTRAIL_TOKEN` in Vercel **Settings → Environment Variables**: enter `https://<your-app>.vercel.app/mcp/`
+     - Or pass your personal token per-request (safe for shared team deployments):
+       `https://<your-app>.vercel.app/mcp/?token=<YOUR_REFRESH_TOKEN>`
+       *(or put `Authorization: Bearer <YOUR_REFRESH_TOKEN>` in **Additional settings**).*
+4. **Connect from ChatGPT Web (Custom GPT Actions):**
+   - Import `https://<your-app>.vercel.app/openapi.json` and set **Authentication → Bearer** to your token from `auth token`.
+
 ---
 
 ## 5. Connecting Google Gemini

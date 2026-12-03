@@ -97,10 +97,11 @@ def encode_doc(data: Dict[str, Any]) -> Dict[str, Any]:
 class AppstrailClient:
     """Stateful client managing Firebase Auth tokens and Firestore REST calls."""
 
-    def __init__(self, session_path: Optional[Path] = None, timeout: int = 20):
+    def __init__(self, session_path: Optional[Path] = None, timeout: int = 20, persist: bool = True):
+        self.persist = persist
         self.session_path = session_path or DEFAULT_SESSION_PATH
         self.timeout = timeout
-        self.session: Dict[str, Any] = self._load_session()
+        self.session: Dict[str, Any] = self._load_session() if persist else {}
 
     def _load_session(self) -> Dict[str, Any]:
         if self.session_path.exists():
@@ -111,9 +112,11 @@ class AppstrailClient:
         return {}
 
     def _save_session(self) -> None:
-        self.session_path.parent.mkdir(parents=True, exist_ok=True)
-        self.session_path.write_text(json.dumps(self.session, indent=2), encoding="utf-8")
+        if not self.persist:
+            return
         try:
+            self.session_path.parent.mkdir(parents=True, exist_ok=True)
+            self.session_path.write_text(json.dumps(self.session, indent=2), encoding="utf-8")
             os.chmod(self.session_path, 0o600)
         except OSError:
             pass

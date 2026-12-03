@@ -94,17 +94,39 @@ def test_unauthenticated_client_raises_auth_required(tmp_path, monkeypatch):
     assert exc_info.value.code == "AUTH_REQUIRED"
 
 
-def test_http_server_health_and_openapi():
+def test_http_server_health_openapi_and_stateless_mcp():
     from fastapi.testclient import TestClient
     from cli_anything.appstrail.http_server import app
 
-    tc = TestClient(app)
-    res = tc.get("/health")
-    assert res.status_code == 200
-    assert res.json()["status"] == "ok"
-    schema = tc.get("/openapi.json").json()
-    assert "/timesheets" in schema["paths"]
-    assert "/timesheets/week" in schema["paths"]
+    with TestClient(app) as tc:
+        res = tc.get("/health")
+        assert res.status_code == 200
+        assert res.json()["status"] == "ok"
+
+        schema = tc.get("/openapi.json").json()
+        assert "/timesheets" in schema["paths"]
+        assert "/timesheets/week" in schema["paths"]
+
+        mcp_res = tc.post(
+            "/mcp/",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "pytest", "version": "1.0"},
+                },
+            },
+        )
+        assert mcp_res.status_code == 200
+        body = mcp_res.json()
+        assert body["result"]["serverInfo"]["name"] == "appstrail-timesheet"
 
 
 def test_mcp_server_registers_tools():
