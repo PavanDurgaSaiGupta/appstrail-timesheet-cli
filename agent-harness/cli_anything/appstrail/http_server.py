@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import argparse
 import json
 from contextlib import asynccontextmanager
@@ -10,11 +11,13 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from cli_anything.appstrail import __version__
 from cli_anything.appstrail.core import portal
 from cli_anything.appstrail.mcp_server import get_stateless_mcp_app, mcp as mcp_server, request_token_var
+from cli_anything.appstrail.oauth import _base_url, router as oauth_router
 from cli_anything.appstrail.utils.firebase_client import (
     AppstrailClient,
     AuthError,
@@ -62,6 +65,18 @@ async def _token_context_middleware(request: Request, call_next):
         token_val = auth_header.split(" ", 1)[1].strip() or None
     if not token_val:
         token_val = request.headers.get("x-appstrail-token") or request.query_params.get("token")
+
+    # Trigger OAuth 2.0 redirect flow when an unauthenticated MCP client connects
+    if request.url.path.startswith("/mcp") and not token_val and not os.environ.get("APPSTRAIL_TOKEN"):
+        base = _base_url(request)
+        return JSONResponse(
+            {"error": "unauthorized", "error_description": "Sign in to Appstrail to connect."},
+            status_code=401,
+            headers={
+                "WWW-Authenticate": f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource"'
+            },
+        )
+
     reset_tok = request_token_var.set(token_val)
     try:
         return await call_next(request)
@@ -69,6 +84,7 @@ async def _token_context_middleware(request: Request, call_next):
         request_token_var.reset(reset_tok)
 
 
+app.include_router(oauth_router)
 app.mount("/mcp", _mcp_app)
 
 

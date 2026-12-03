@@ -94,22 +94,73 @@ def test_unauthenticated_client_raises_auth_required(tmp_path, monkeypatch):
     assert exc_info.value.code == "AUTH_REQUIRED"
 
 
-def test_http_server_health_openapi_and_stateless_mcp():
+def test_http_server_health_openapi_and_stateless_mcp(monkeypatch):
+    import hashlib
     from fastapi.testclient import TestClient
     from cli_anything.appstrail.http_server import app
+    from cli_anything.appstrail.oauth import _b64u_encode, _sign_code
+
+    monkeypatch.delenv("APPSTRAIL_TOKEN", raising=False)
 
     with TestClient(app) as tc:
         res = tc.get("/health")
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
 
+        # Home login page
+        home = tc.get("/")
+        assert home.status_code == 200
+        assert "Appstrail Timesheets Connector" in home.text
+
+        # OAuth discovery
+        prm = tc.get("/.well-known/oauth-protected-resource")
+        assert prm.status_code == 200
+        assert "authorization_servers" in prm.json()
+
+        asm = tc.get("/.well-known/oauth-authorization-server")
+        assert asm.status_code == 200
+        assert asm.json()["token_endpoint"].endswith("/oauth/token")
+
+        reg = tc.post("/oauth/register", json={"client_name": "Gemini"})
+        assert reg.status_code == 201
+        assert "client_id" in reg.json()
+
+        # PKCE code exchange
+        verifier = "test_pkce_verifier_123456"
+        challenge = _b64u_encode(hashlib.sha256(verifier.encode("ascii")).digest())
+        code = _sign_code({
+            "rt": "sample-refresh-token",
+            "redirect_uri": "https://gemini.google.com/cb",
+            "cc": challenge,
+            "ccm": "S256",
+            "exp": 9999999999,
+        })
+        tok_res = tc.post(
+            "/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "code_verifier": verifier,
+                "redirect_uri": "https://gemini.google.com/cb",
+            },
+        )
+        assert tok_res.status_code == 200
+        assert tok_res.json()["access_token"] == "sample-refresh-token"
+
         schema = tc.get("/openapi.json").json()
         assert "/timesheets" in schema["paths"]
         assert "/timesheets/week" in schema["paths"]
 
+        # Unauthenticated /mcp/ triggers 401 OAuth challenge
+        unauth_mcp = tc.post("/mcp/", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        assert unauth_mcp.status_code == 401
+        assert "oauth-protected-resource" in unauth_mcp.headers.get("www-authenticate", "")
+
+        # Authenticated /mcp/ succeeds
         mcp_res = tc.post(
             "/mcp/",
             headers={
+                "Authorization": "Bearer sample-refresh-token",
                 "Accept": "application/json, text/event-stream",
                 "Content-Type": "application/json",
             },
