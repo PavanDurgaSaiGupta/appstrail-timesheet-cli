@@ -1,201 +1,165 @@
 # Appstrail Timesheets — CLI, MCP & AI Connector
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20%7C%20streamable--http-green.svg)](https://modelcontextprotocol.io/)
-[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-orange.svg)](connectors/openapi.json)
+[![Live on Vercel](https://img.shields.io/badge/Vercel-Live%20MCP%20%26%20API-black.svg)](https://appstrail-timesheet.vercel.app/)
+[![MCP Compatible](https://img.shields.io/badge/MCP-OAuth%202.0%20%7C%20Streamable%20HTTP%20%7C%20stdio-green.svg)](https://modelcontextprotocol.io/)
+[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-orange.svg)](https://appstrail-timesheet.vercel.app/openapi.json)
 
-An agent-native CLI, interactive REPL, **MCP server**, and **OpenAPI 3.1 REST connector** for **Appstrail Team & Timesheets** (`https://timesheet.appstrail.in`), built following the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) harness architecture.
+An agent-native CLI, interactive REPL, **OAuth 2.0 MCP server**, and **OpenAPI 3.1 REST connector** for **Appstrail Team & Timesheets** (`https://timesheet.appstrail.in`), built following the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) harness architecture.
 
-Instead of fragile browser automation, it communicates directly with Appstrail's **Firebase Auth** and **Cloud Firestore** APIs—giving humans and AI assistants fast, deterministic access to everything on the portal.
+Instead of fragile browser automation, it talks directly to Appstrail's **Firebase Auth** and **Cloud Firestore** APIs—allowing you and your colleagues to view dashboards, log/copy/submit timesheets, browse projects/allocations, and manage requests from **Gemini**, **ChatGPT**, **Claude**, or your **terminal**.
 
 ---
 
 ## Table of Contents
 
-- [1. Installation](#1-installation)
-- [2. First-Time Authentication (Token or Login)](#2-first-time-authentication-token-or-login)
-- [3. Connecting Coding Harnesses (Antigravity, Claude Code, Codex, Cursor)](#3-connecting-coding-harnesses)
-- [4. Connecting ChatGPT (Web Custom GPT & MCP)](#4-connecting-chatgpt)
-- [5. Connecting Google Gemini (Gemini CLI, Extensions & AI Studio)](#5-connecting-google-gemini)
-- [6. Complete CLI Command Reference](#6-complete-cli-command-reference)
-- [7. Architecture & Development](#7-architecture--development)
+- [1. Quick Start: Web AI Connectors (Zero Install)](#1-quick-start-web-ai-connectors-zero-install)
+  - [Gemini Web (`gemini.google.com`)](#gemini-web-geminigooglecom)
+  - [Claude Web / Claude Desktop](#claude-web--claude-desktop)
+  - [ChatGPT Web (MCP Connectors)](#chatgpt-web-mcp-connectors)
+  - [ChatGPT Web (Custom GPT Actions)](#chatgpt-web-custom-gpt-actions)
+- [2. Coding Harnesses (Antigravity, Claude Code, Codex, Cursor, Gemini CLI)](#2-coding-harnesses)
+- [3. Local CLI Installation & First-Time Login](#3-local-cli-installation--first-time-login)
+- [4. Complete CLI Command Reference](#4-complete-cli-command-reference)
+- [5. Architecture, Self-Hosting & Tests](#5-architecture-self-hosting--tests)
 
 ---
 
-## 1. Installation
+## 1. Quick Start: Web AI Connectors (Zero Install)
 
-### Option A — Direct `pip` install from GitHub
-```bash
-pip install "git+https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git#subdirectory=agent-harness"
-```
+A hosted, stateless instance is live at **`https://appstrail-timesheet.vercel.app`**. It never stores your password and supports **OAuth 2.0 (PKCE)** redirects as well as per-user tokens.
 
-### Option B — Clone as a Plugin / Local Repo (Recommended for AI Harnesses)
-```bash
-git clone https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git
-cd appstrail-timesheet-cli/agent-harness
-pip install -e .
-```
+### Gemini Web (`gemini.google.com`)
+1. Open **Gemini → Settings / Connectors → Connect to an MCP server**.
+2. In **MCP server URL**, paste:
+   ```text
+   https://appstrail-timesheet.vercel.app/mcp/
+   ```
+3. Click **Next**.
+4. Gemini will automatically redirect you to the **Appstrail Sign-In** page—enter your Appstrail email and password, and you'll be redirected back connected.
 
-> **Windows PATH note:** If `cli-anything-appstrail` is not recognized after install, either add Python's `Scripts` folder to `PATH` or prefix commands with `python -m cli_anything.appstrail` (and `python -m cli_anything.appstrail.mcp_server` / `python -m cli_anything.appstrail.http_server`).
-
----
-
-## 2. First-Time Authentication (Token or Login)
-
-When newly installed or added as a plugin, **authentication is required before accessing portal data**:
-- **Interactive terminal / REPL:** Prompts you automatically to connect via **Token** or **Email + Password**.
-- **AI Agents (`--json` or MCP):** Returns `"code": "AUTH_REQUIRED"` with exact instructions so the agent asks you to sign in.
-
-### Sign in with Email & Password (caches local session)
-```bash
-python -m cli_anything.appstrail auth login --email "you@appstrail.com" --password "your-password"
-```
-Your session is cached at `~/.config/cli-anything-appstrail/session.json` (`0600` permissions) and **auto-refreshes** your 1-hour Firebase ID token automatically.
-
-### Get a Portable Token (for Web ChatGPT, Gemini, or MCP configs)
-Once signed in, export your refresh token without ever sharing your password:
-```bash
-python -m cli_anything.appstrail auth token
-```
-You can use that token anywhere via:
-```bash
-python -m cli_anything.appstrail auth connect --token "<YOUR_REFRESH_TOKEN>"
-# or environment variable:
-export APPSTRAIL_TOKEN="<YOUR_REFRESH_TOKEN>"   # PowerShell: $env:APPSTRAIL_TOKEN="..."
-```
+> **Alternative (Direct Token URL):** If your client doesn't trigger OAuth automatically, open **[https://appstrail-timesheet.vercel.app/](https://appstrail-timesheet.vercel.app/)**, sign in with your Appstrail credentials, click **Copy** next to **Gemini Web MCP URL**, and paste `https://appstrail-timesheet.vercel.app/mcp/?token=...`.
 
 ---
 
-## 3. Connecting Coding Harnesses
+### Claude Web / Claude Desktop
+1. Open **Claude → Settings → Connectors → Add Custom Connector**.
+2. Enter the **MCP Server URL**:
+   ```text
+   https://appstrail-timesheet.vercel.app/mcp/
+   ```
+3. Click **Connect** and sign in on the Appstrail OAuth redirect page.
 
-This repository includes native plugin manifests and skills for all major coding agents:
-- `.claude-plugin/plugin.json` & `.claude-plugin/marketplace.json` (Claude Code)
-- `.cursor-plugin/plugin.json` (Cursor)
-- `skills/cli-anything-appstrail/SKILL.md` (Antigravity, Codex, Gemini CLI)
-- `AGENTS.md` (Repo-level instructions)
-- `connectors/mcp_stdio.json` (MCP `stdio` server config)
+*(For local stdio MCP in Claude Desktop without using the cloud URL, see [Section 2](#2-coding-harnesses).)*
+
+---
+
+### ChatGPT Web (MCP Connectors)
+1. In **ChatGPT → Settings → Connectors → Add MCP Server**, enter:
+   ```text
+   https://appstrail-timesheet.vercel.app/mcp/
+   ```
+2. Complete the Appstrail OAuth login redirect when prompted.
+
+---
+
+### ChatGPT Web (Custom GPT Actions)
+1. Open **[https://appstrail-timesheet.vercel.app/](https://appstrail-timesheet.vercel.app/)**, sign in with your Appstrail email & password, and copy your **Portable Token**.
+2. In **ChatGPT → Explore GPTs → Create → Configure → Actions → Create new action**:
+   - Click **Import from URL** and enter:
+     ```text
+     https://appstrail-timesheet.vercel.app/openapi.json
+     ```
+   - Set **Authentication** → **API Key** → **Auth Type: Bearer**, and paste your copied token.
+3. Click **Save** and ask your GPT: *"Show my Appstrail dashboard"* or *"Log 4 hours today on Raymond CR for Primary Orders"*.
+
+---
+
+## 2. Coding Harnesses
+
+First, install the CLI package locally (see [Section 3](#3-local-cli-installation--first-time-login)) and sign in once with `python -m cli_anything.appstrail auth login`.
 
 ### Antigravity
-1. **Skill / Plugin:** Copy or symlink `skills/cli-anything-appstrail` into `~/.gemini/config/skills/cli-anything-appstrail` (or open this repo directly so Antigravity reads `AGENTS.md`).
-2. **MCP (optional):** Add to your Antigravity MCP config:
-   ```json
-   {
-     "mcpServers": {
-       "appstrail-timesheet": {
-         "command": "python",
-         "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"],
-         "env": {
-           "APPSTRAIL_TOKEN": "<YOUR_REFRESH_TOKEN>"
-         }
-       }
-     }
-   }
-   ```
-   *(You can omit `env` if you already ran `auth login` locally—it uses your cached `session.json`.)*
+- **Skill / Plugin:** Copy or symlink `skills/cli-anything-appstrail` into `~/.gemini/config/skills/cli-anything-appstrail` (or open this repo so Antigravity reads `AGENTS.md`).
+- **MCP (optional):** Add to your Antigravity MCP config:
+  ```json
+  {
+    "mcpServers": {
+      "appstrail-timesheet": {
+        "command": "python",
+        "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"]
+      }
+    }
+  }
+  ```
 
-### Claude Code / Claude Desktop
-- **As a Claude Code Plugin:**
-  ```bash
-  claude plugin add https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli
-  ```
-  *(Or point Claude Code to your cloned local directory.)*
-- **As an MCP Server (Claude Code):**
-  ```bash
-  claude mcp add appstrail-timesheet -- python -m cli_anything.appstrail.mcp_server --transport stdio
-  ```
-- **Claude Desktop (`claude_desktop_config.json`):** Paste the contents of [`connectors/mcp_stdio.json`](connectors/mcp_stdio.json).
+### Claude Code
+```bash
+# Add as a Claude Code plugin
+claude plugin add https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli
+
+# Or register as a local MCP server
+claude mcp add appstrail-timesheet -- python -m cli_anything.appstrail.mcp_server --transport stdio
+```
 
 ### OpenAI Codex CLI
-1. Ensure `skills/cli-anything-appstrail/SKILL.md` is available in your project or `~/.codex/skills/`.
-2. Add the MCP server to `~/.codex/config.toml`:
+1. Copy `skills/cli-anything-appstrail/SKILL.md` into your project or `~/.codex/skills/`.
+2. Add to `~/.codex/config.toml`:
    ```toml
    [mcp_servers.appstrail-timesheet]
    command = "python"
    args = ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"]
    ```
-   *(Or set `env = { APPSTRAIL_TOKEN = "<YOUR_REFRESH_TOKEN>" }` if not logged in locally.)*
 
-### Cursor / VS Code
-- **Cursor Plugin:** Add this repo directory in Cursor Plugins (uses `.cursor-plugin/plugin.json`).
-- **MCP (`.cursor/mcp.json` or `.vscode/mcp.json`):** Paste [`connectors/mcp_stdio.json`](connectors/mcp_stdio.json).
-
----
-
-## 4. Connecting ChatGPT
-
-### Option A — ChatGPT Web (Custom GPT Actions via OpenAPI)
-ChatGPT Web connects to HTTPS REST APIs using an OpenAPI schema and Bearer token authentication.
-
-1. **Start the OpenAPI REST server:**
-   ```bash
-   python -m cli_anything.appstrail.http_server --host 127.0.0.1 --port 8080
-   ```
-2. **Expose it over HTTPS** (if running on your laptop, use Cloudflare Tunnel or ngrok):
-   ```bash
-   cloudflared tunnel --url http://127.0.0.1:8080
-   # or: ngrok http 8080
-   ```
-   Copy the generated `https://...` URL.
-3. **Create the Custom GPT in ChatGPT Web:**
-   - Go to **Explore GPTs → Create → Configure → Actions → Create new action**.
-   - Import the schema from `https://<your-https-url>/openapi.json` (or paste [`connectors/openapi.json`](connectors/openapi.json) and add `"servers": [{"url": "https://<your-https-url>"}]`).
-   - Click **Authentication → API Key → Auth Type: Bearer**.
-   - Paste your refresh token from `python -m cli_anything.appstrail auth token`.
-4. **Test:** Ask your GPT *"Show my Appstrail dashboard"* or *"Log 4 hours today on Raymond CR for Primary Orders"*.
-
-### Option B — ChatGPT Remote MCP Connector (`streamable-http`)
-If your ChatGPT workspace supports MCP Connectors:
-1. Run the MCP server in HTTP mode:
-   ```bash
-   python -m cli_anything.appstrail.mcp_server --transport streamable-http --host 0.0.0.0 --port 8000
-   ```
-2. Expose port `8000` over HTTPS (`cloudflared tunnel --url http://127.0.0.1:8000`) and connect ChatGPT to `https://<your-https-url>/mcp`.
-
-### Option C — Free Always-On Cloud Hosting on Vercel (Zero Local Process)
-
-Deploy this repo directly to **Vercel** (free Hobby tier) to get a permanent `https://...vercel.app/mcp` URL for **Gemini Web Connectors** and `https://...vercel.app/openapi.json` for **ChatGPT Custom GPT Actions**:
-
-1. Go to [vercel.com/new](https://vercel.com/new) and import `PavanDurgaSaiGupta/appstrail-timesheet-cli`.
-2. Click **Deploy** (Vercel automatically detects `vercel.json`, `requirements.txt`, and `api/index.py`).
-3. **Connect from Gemini Web (`gemini.google.com`):**
-   - Open **Connectors → Connect to an MCP server**.
-   - **MCP server URL:**
-     - If you set `APPSTRAIL_TOKEN` in Vercel **Settings → Environment Variables**: enter `https://<your-app>.vercel.app/mcp/`
-     - Or pass your personal token per-request (safe for shared team deployments):
-       `https://<your-app>.vercel.app/mcp/?token=<YOUR_REFRESH_TOKEN>`
-       *(or put `Authorization: Bearer <YOUR_REFRESH_TOKEN>` in **Additional settings**).*
-4. **Connect from ChatGPT Web (Custom GPT Actions):**
-   - Import `https://<your-app>.vercel.app/openapi.json` and set **Authentication → Bearer** to your token from `auth token`.
-
----
-
-## 5. Connecting Google Gemini
-
-### Option A — Gemini CLI (MCP)
+### Gemini CLI
 Add to `~/.gemini/settings.json`:
 ```json
 {
   "mcpServers": {
     "appstrail-timesheet": {
       "command": "python",
-      "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"],
-      "env": {
-        "APPSTRAIL_TOKEN": "<YOUR_REFRESH_TOKEN>"
-      }
+      "args": ["-m", "cli_anything.appstrail.mcp_server", "--transport", "stdio"]
     }
   }
 }
 ```
-Restart `gemini` and run `/mcp` to verify `appstrail-timesheet` tools are loaded.
+Restart `gemini` and run `/mcp` to verify `appstrail-timesheet` is connected.
 
-### Option B — Gemini Web / Vertex AI / Google AI Studio (OpenAPI Extensions)
-1. Start the REST server (`python -m cli_anything.appstrail.http_server --port 8080`) and expose it via HTTPS (`cloudflared` / `ngrok` / Cloud Run).
-2. Import [`connectors/openapi.json`](connectors/openapi.json) as an **OpenAPI Tool / Extension** in Vertex AI Agent Builder or your Gemini app.
-3. Pass `Authorization: Bearer <YOUR_REFRESH_TOKEN>` (from `auth token`) in the request headers.
+### Cursor / VS Code
+- **Cursor Plugin:** Load this repository via `.cursor-plugin/plugin.json`.
+- **MCP (`.cursor/mcp.json` or `.vscode/mcp.json`):** Copy [`connectors/mcp_stdio.json`](connectors/mcp_stdio.json).
 
 ---
 
-## 6. Complete CLI Command Reference
+## 3. Local CLI Installation & First-Time Login
+
+### Install from GitHub
+```bash
+pip install "git+https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git#subdirectory=agent-harness"
+```
+
+### Or Clone for Development / Plugins
+```bash
+git clone https://github.com/PavanDurgaSaiGupta/appstrail-timesheet-cli.git
+cd appstrail-timesheet-cli/agent-harness
+pip install -e .
+```
+
+> **Windows PATH note:** If `cli-anything-appstrail` is not on your `PATH`, use `python -m cli_anything.appstrail ...`.
+
+### First-Time Connection
+When newly installed with no active session, the CLI/REPL prompts you to connect automatically (and `--json` mode returns `AUTH_REQUIRED`):
+```bash
+# Sign in with email & password (caches auto-refreshing session in ~/.config/cli-anything-appstrail/session.json)
+python -m cli_anything.appstrail auth login --email "you@appstrail.com" --password "your-password"
+
+# Or connect directly with a portable token
+python -m cli_anything.appstrail auth connect --token "<YOUR_REFRESH_TOKEN>"
+```
+
+---
+
+## 4. Complete CLI Command Reference
 
 Pass `--json` right after `cli_anything.appstrail` on any command for machine-readable JSON output.
 
@@ -245,30 +209,38 @@ Run `python -m cli_anything.appstrail` with no arguments to launch the interacti
 
 ---
 
-## 7. Architecture & Development
+## 5. Architecture, Self-Hosting & Tests
 
 ```text
 appstrail-timesheet/
+├── api/index.py                     # Vercel serverless entrypoint
+├── vercel.json                      # Vercel config
+├── requirements.txt                 # Vercel Python dependencies
 ├── .claude-plugin/                  # Claude Code plugin & marketplace manifests
 ├── .cursor-plugin/                  # Cursor plugin manifest
 ├── skills/cli-anything-appstrail/   # Universal agent SKILL.md
-├── connectors/
-│   ├── mcp_stdio.json               # MCP stdio config (Antigravity, Claude, Cursor, Gemini CLI)
-│   ├── mcp_http.json                # MCP streamable-http config (Web MCP)
-│   └── openapi.json                 # OpenAPI 3.1 spec (Web ChatGPT Actions & Gemini)
+├── connectors/                      # MCP & OpenAPI templates
 ├── AGENTS.md
 └── agent-harness/
     ├── setup.py
     └── cli_anything/appstrail/
         ├── appstrail_cli.py         # Click CLI & ReplSkin REPL
-        ├── mcp_server.py            # FastMCP / MCPServer (stdio, sse, streamable-http)
-        ├── http_server.py           # FastAPI OpenAPI REST connector
+        ├── mcp_server.py            # MCPServer (stdio, sse, streamable-http)
+        ├── http_server.py           # FastAPI OpenAPI REST + mounted stateless /mcp
+        ├── oauth.py                 # Stateless OAuth 2.0 (PKCE + DCR) & Web Login UI
         ├── core/portal.py           # Domain operations & IST/ISO-week helpers
         ├── utils/firebase_client.py # Firebase Auth + Firestore REST v1 client
-        └── tests/test_core.py       # Unit tests
+        └── tests/test_core.py       # Unit & integration tests
 ```
 
-Run tests:
+### Deploy Your Own Copy to Vercel
+```bash
+npm i -g vercel
+vercel login
+vercel --prod --yes
+```
+
+### Run Tests
 ```bash
 cd agent-harness
 pip install -e ".[dev]"
