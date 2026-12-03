@@ -77,6 +77,15 @@ async def _token_context_middleware(request: Request, call_next):
             },
         )
 
+    # In stateless serverless mode (Vercel), GET /mcp SSE streams would hang for 300s.
+    # Per MCP Streamable HTTP spec, return 405 Method Not Allowed when GET SSE is not offered.
+    if request.url.path in ("/mcp", "/mcp/") and request.method == "GET":
+        return JSONResponse(
+            {"error": "method_not_allowed", "detail": "Stateless MCP server uses POST /mcp/."},
+            status_code=405,
+            headers={"Allow": "POST, DELETE"},
+        )
+
     reset_tok = request_token_var.set(token_val)
     try:
         return await call_next(request)

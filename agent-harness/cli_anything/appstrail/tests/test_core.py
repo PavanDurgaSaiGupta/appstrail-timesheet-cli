@@ -156,6 +156,10 @@ def test_http_server_health_openapi_and_stateless_mcp(monkeypatch):
         assert unauth_mcp.status_code == 401
         assert "oauth-protected-resource" in unauth_mcp.headers.get("www-authenticate", "")
 
+        # Authenticated GET /mcp/ returns 405 immediately (no 300s SSE hang on serverless)
+        get_mcp = tc.get("/mcp/", headers={"Authorization": "Bearer sample-refresh-token"})
+        assert get_mcp.status_code == 405
+
         # Authenticated /mcp/ succeeds
         mcp_res = tc.post(
             "/mcp/",
