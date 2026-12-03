@@ -2,6 +2,7 @@
 .env
 .env.*
 session.json
+.vercel/
 
 # Python artifacts
 __pycache__/
@@ -19,3 +20,5 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+.vercel
