@@ -110,7 +110,7 @@ def test_http_server_health_openapi_and_stateless_mcp(monkeypatch):
         # Home login page
         home = tc.get("/")
         assert home.status_code == 200
-        assert "Appstrail Timesheets Connector" in home.text
+        assert "Timesheets - Jira" in home.text
 
         # OAuth discovery
         prm = tc.get("/.well-known/oauth-protected-resource")
@@ -181,7 +181,27 @@ def test_http_server_health_openapi_and_stateless_mcp(monkeypatch):
         )
         assert mcp_res.status_code == 200
         body = mcp_res.json()
-        assert body["result"]["serverInfo"]["name"] == "appstrail-timesheet"
+        assert body["result"]["serverInfo"]["name"] == "timesheets-jira"
+
+
+def test_v2_token_bundle_and_jira_auth_required(monkeypatch):
+    from cli_anything.appstrail.oauth import decode_token_bundle, encode_token_bundle
+    from cli_anything.appstrail.mcp_server import jira_my_issues
+
+    bundle = encode_token_bundle("rt-123", "https://appstrail.atlassian.net", "u@appstrail.com", "jira-tok")
+    assert bundle.startswith("v2.")
+    rt, jc = decode_token_bundle(bundle)
+    assert rt == "rt-123"
+    assert jc == {
+        "jira_url": "https://appstrail.atlassian.net",
+        "jira_email": "u@appstrail.com",
+        "jira_token": "jira-tok",
+    }
+
+    monkeypatch.delenv("JIRA_EMAIL", raising=False)
+    monkeypatch.delenv("JIRA_API_TOKEN", raising=False)
+    res = jira_my_issues()
+    assert res["code"] == "JIRA_AUTH_REQUIRED"
 
 
 def test_mcp_server_registers_tools():

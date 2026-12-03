@@ -16,8 +16,13 @@ from pydantic import BaseModel, Field
 
 from cli_anything.appstrail import __version__
 from cli_anything.appstrail.core import portal
-from cli_anything.appstrail.mcp_server import get_stateless_mcp_app, mcp as mcp_server, request_token_var
-from cli_anything.appstrail.oauth import _base_url, router as oauth_router
+from cli_anything.appstrail.mcp_server import (
+    get_stateless_mcp_app,
+    jira_creds_var,
+    mcp as mcp_server,
+    request_token_var,
+)
+from cli_anything.appstrail.oauth import _base_url, decode_token_bundle, router as oauth_router
 from cli_anything.appstrail.utils.firebase_client import (
     AppstrailClient,
     AuthError,
@@ -38,12 +43,12 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Appstrail Timesheets Connector API",
+    title="Timesheets - Jira Connector API",
     version=__version__,
     description=(
         "REST / OpenAPI 3.1 & MCP connector for Appstrail Team & Timesheets "
-        "(https://timesheet.appstrail.in). Compatible with Gemini Web Connectors (/mcp), "
-        "ChatGPT Custom GPT Actions (/openapi.json), and any HTTP/MCP client."
+        "(https://timesheet.appstrail.in) + read-only Atlassian Jira. "
+        "Compatible with Gemini Web Connectors (/mcp/), Claude, ChatGPT Custom GPT Actions (/openapi.json)."
     ),
     lifespan=_lifespan,
 )
@@ -86,10 +91,13 @@ async def _token_context_middleware(request: Request, call_next):
             headers={"Allow": "POST, DELETE"},
         )
 
-    reset_tok = request_token_var.set(token_val)
+    rt_val, jira_creds = decode_token_bundle(token_val)
+    reset_tok = request_token_var.set(rt_val)
+    reset_jira = jira_creds_var.set(jira_creds)
     try:
         return await call_next(request)
     finally:
+        jira_creds_var.reset(reset_jira)
         request_token_var.reset(reset_tok)
 
 
@@ -109,9 +117,10 @@ def _get_client(
         token = x_appstrail_token.strip() or None
 
     if token:
+        rt_val, _ = decode_token_bundle(token)
         client = AppstrailClient(persist=False)
         try:
-            client.connect_with_token(token)
+            client.connect_with_token(rt_val or token)
         except AuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         return client

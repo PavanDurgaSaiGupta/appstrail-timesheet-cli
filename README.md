@@ -1,13 +1,13 @@
-# Appstrail Timesheets — CLI, MCP & AI Connector
+# Timesheets - Jira — CLI, MCP & AI Connector
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Live on Vercel](https://img.shields.io/badge/Vercel-Live%20MCP%20%26%20API-black.svg)](https://appstrail-timesheet.vercel.app/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-OAuth%202.0%20%7C%20Streamable%20HTTP%20%7C%20stdio-green.svg)](https://modelcontextprotocol.io/)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-orange.svg)](https://appstrail-timesheet.vercel.app/openapi.json)
 
-An agent-native CLI, interactive REPL, **OAuth 2.0 MCP server**, and **OpenAPI 3.1 REST connector** for **Appstrail Team & Timesheets** (`https://timesheet.appstrail.in`), built following the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) harness architecture.
+An agent-native CLI, interactive REPL, **OAuth 2.0 MCP server (`Timesheets - Jira`)**, and **OpenAPI 3.1 REST connector** for **Appstrail Team & Timesheets** (`https://timesheet.appstrail.in`) + **read-only Atlassian Jira**, built following the [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) harness architecture.
 
-Instead of fragile browser automation, it talks directly to Appstrail's **Firebase Auth** and **Cloud Firestore** APIs—allowing you and your colleagues to view dashboards, log/copy/submit timesheets, browse projects/allocations, and manage requests from **Gemini**, **ChatGPT**, **Claude**, or your **terminal**.
+Instead of fragile browser automation, it talks directly to Appstrail's **Firebase Auth** / **Cloud Firestore** APIs and **Atlassian Jira REST API v3 (read-only)**—allowing you and your colleagues to view your Jira tickets and log/copy/submit timesheets from **Gemini**, **ChatGPT**, **Claude**, or your **terminal**.
 
 ---
 
@@ -36,7 +36,10 @@ A hosted, stateless instance is live at **`https://appstrail-timesheet.vercel.ap
    https://appstrail-timesheet.vercel.app/mcp/
    ```
 3. Click **Next**.
-4. Gemini will automatically redirect you to the **Appstrail Sign-In** page—enter your Appstrail email and password, and you'll be redirected back connected.
+4. Gemini will automatically redirect you to the **Timesheets - Jira** sign-in page:
+   - Enter your **Appstrail email & password**.
+   - *(Optional, for read-only Jira tickets):* Enter your **Jira API Token** (click **Create token** right on the page to open `id.atlassian.com/manage-profile/security/api-tokens`).
+   - Click **Sign In & Connect** — you'll be redirected back to Gemini with both Timesheets and read-only Jira (`jira_my_issues`, `jira_get_issue`, `jira_search`) enabled!
 
 > **Alternative (Direct Token URL):** If your client doesn't trigger OAuth automatically, open **[https://appstrail-timesheet.vercel.app/](https://appstrail-timesheet.vercel.app/)**, sign in with your Appstrail credentials, click **Copy** next to **Gemini Web MCP URL**, and paste `https://appstrail-timesheet.vercel.app/mcp/?token=...`.
 

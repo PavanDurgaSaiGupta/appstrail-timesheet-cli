@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from contextvars import ContextVar
 from typing import Any, Callable, Dict, List, Optional
 
@@ -14,15 +15,30 @@ except ImportError:  # pragma: no cover - mcp < 2.0 compatibility
     TransportSecuritySettings = None  # type: ignore
 
 from cli_anything.appstrail.core import portal
+from cli_anything.appstrail.core.jira import JiraClient, JiraError
 from cli_anything.appstrail.utils.firebase_client import (
     AppstrailClient,
     AuthError,
     FirestoreError,
 )
 
-mcp = MCPServer("appstrail-timesheet")
+mcp = MCPServer("timesheets-jira", title="Timesheets - Jira")
 _default_client = AppstrailClient()
 request_token_var: ContextVar[Optional[str]] = ContextVar("appstrail_request_token", default=None)
+jira_creds_var: ContextVar[Optional[Dict[str, str]]] = ContextVar("jira_request_creds", default=None)
+
+
+def _get_jira_client() -> JiraClient:
+    creds = jira_creds_var.get() or {}
+    base_url = creds.get("jira_url") or os.environ.get("JIRA_URL", "https://appstrail.atlassian.net")
+    email = creds.get("jira_email") or os.environ.get("JIRA_EMAIL", "")
+    token = creds.get("jira_token") or os.environ.get("JIRA_API_TOKEN", "")
+    if not email or not token:
+        raise JiraError(
+            "Jira is not connected yet. Sign in at https://appstrail-timesheet.vercel.app/ (or reconnect the Timesheets - Jira MCP) and include your Atlassian API Token to view Jira tickets.",
+            code="JIRA_AUTH_REQUIRED",
+        )
+    return JiraClient(base_url=base_url, email=email, api_token=token)
 
 
 def _get_client() -> AppstrailClient:
@@ -289,6 +305,39 @@ def profile_show() -> Dict[str, Any]:
 def profile_update(phone: Optional[str] = None, skills: Optional[List[str]] = None) -> Dict[str, Any]:
     """Update your phone number or skills list."""
     return _safe(lambda c: portal.update_profile(c, phone=phone, skills=skills))
+
+
+def _safe_jira(fn: Callable[[JiraClient], Any]) -> Any:
+    try:
+        jc = _get_jira_client()
+        return fn(jc)
+    except JiraError as exc:
+        return {
+            "error": str(exc),
+            "code": exc.code,
+            "loginUrl": "https://appstrail-timesheet.vercel.app/",
+            "tokenCreateUrl": "https://id.atlassian.com/manage-profile/security/api-tokens",
+        }
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+def jira_my_issues(max_results: int = 15, updated_days: int = 14) -> Any:
+    """Read-only: List your recently updated or assigned Jira tickets."""
+    return _safe_jira(lambda jc: jc.my_issues(max_results=max_results, updated_days=updated_days))
+
+
+@mcp.tool()
+def jira_get_issue(issue_key: str) -> Any:
+    """Read-only: Get details of a specific Jira ticket by key (e.g. RPTOP-483)."""
+    return _safe_jira(lambda jc: jc.get_issue(issue_key=issue_key))
+
+
+@mcp.tool()
+def jira_search(jql: str, max_results: int = 15) -> Any:
+    """Read-only: Search Jira tickets using JQL (e.g. 'project = RPTOP ORDER BY updated DESC')."""
+    return _safe_jira(lambda jc: jc.search_issues(jql=jql, max_results=max_results))
 
 
 def main() -> None:

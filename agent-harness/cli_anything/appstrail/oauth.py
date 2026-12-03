@@ -1,4 +1,4 @@
-"""Stateless OAuth 2.0 (PKCE + Dynamic Client Registration) & Web Login UI for Appstrail MCP."""
+"""Stateless OAuth 2.0 (PKCE + Dynamic Client Registration) & Web Login UI for Timesheets - Jira."""
 
 from __future__ import annotations
 
@@ -10,16 +10,17 @@ import json
 import os
 import time
 import urllib.parse
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from cli_anything.appstrail.core.jira import JiraClient, JiraError
 from cli_anything.appstrail.utils.firebase_client import AppstrailClient, AuthError
 
 router = APIRouter()
 
-# Ephemeral-free signing key for stateless auth codes on serverless (override via APPSTRAIL_OAUTH_SECRET)
+# Signing key for stateless auth codes and v2 token bundles on serverless
 _SIGNING_SECRET = os.environ.get(
     "APPSTRAIL_OAUTH_SECRET",
     "appstrail-mcp-stateless-pkce-v1-" + os.environ.get("APPSTRAIL_FIREBASE_API_KEY", "default"),
@@ -42,17 +43,57 @@ def _sign_code(payload: Dict[str, Any]) -> str:
     return f"{body}.{_b64u_encode(sig)}"
 
 
-def _verify_code(code: str) -> Dict[str, Any]:
+def _verify_code(code: str, check_exp: bool = True) -> Dict[str, Any]:
     if "." not in code:
-        raise ValueError("Invalid authorization code.")
+        raise ValueError("Invalid code.")
     body, sig_b64 = code.split(".", 1)
     expected = hmac.new(_SIGNING_SECRET, body.encode("ascii"), hashlib.sha256).digest()
     if not hmac.compare_digest(expected, _b64u_decode(sig_b64)):
-        raise ValueError("Invalid authorization code signature.")
+        raise ValueError("Invalid signature.")
     payload = json.loads(_b64u_decode(body).decode("utf-8"))
-    if time.time() > float(payload.get("exp", 0)):
-        raise ValueError("Authorization code expired.")
+    if check_exp and time.time() > float(payload.get("exp", 0)):
+        raise ValueError("Code expired.")
     return payload
+
+
+def encode_token_bundle(
+    rt: str,
+    jira_url: str = "",
+    jira_email: str = "",
+    jira_token: str = "",
+) -> str:
+    """Encode Appstrail refresh token + optional read-only Jira creds into a signed v2 token."""
+    if not jira_token:
+        return rt
+    return "v2." + _sign_code(
+        {
+            "rt": rt,
+            "ju": jira_url.strip(),
+            "je": jira_email.strip(),
+            "jt": jira_token.strip(),
+        }
+    )
+
+
+def decode_token_bundle(token: Optional[str]) -> Tuple[Optional[str], Optional[Dict[str, str]]]:
+    """Decode either a raw Firebase refresh token or a v2.<signed> bundle."""
+    if not token:
+        return None, None
+    if token.startswith("v2."):
+        try:
+            payload = _verify_code(token[3:], check_exp=False)
+            rt = payload.get("rt")
+            jira_creds = None
+            if payload.get("jt"):
+                jira_creds = {
+                    "jira_url": payload.get("ju") or "https://appstrail.atlassian.net",
+                    "jira_email": payload.get("je") or "",
+                    "jira_token": payload.get("jt") or "",
+                }
+            return rt, jira_creds
+        except ValueError:
+            return token, None
+    return token, None
 
 
 def _base_url(request: Request) -> str:
@@ -63,13 +104,14 @@ def _base_url(request: Request) -> str:
 
 def _render_login_html(
     *,
-    title: str = "Connect Appstrail Timesheets",
-    subtitle: str = "Sign in with your Appstrail account to connect.",
+    title: str = "Timesheets - Jira",
+    subtitle: str = "Sign in to Appstrail Timesheets (and optionally connect read-only Jira).",
     error: str = "",
     hidden_fields: Optional[Dict[str, str]] = None,
     action: str = "/",
     connected_token: str = "",
     connected_email: str = "",
+    jira_connected: bool = False,
     base_url: str = "",
 ) -> str:
     hidden_html = ""
@@ -81,14 +123,15 @@ def _render_login_html(
 
     if connected_token:
         mcp_url = f"{base_url}/mcp/?token={urllib.parse.quote(connected_token)}"
+        jira_badge = " + Jira (Read-Only)" if jira_connected else ""
         content = f"""
-        <div class="ok">Connected as <strong>{html.escape(connected_email)}</strong></div>
-        <label>Gemini Web MCP URL (paste in Connectors → Connect to an MCP server)</label>
+        <div class="ok">Connected as <strong>{html.escape(connected_email)}</strong>{jira_badge}</div>
+        <label>Gemini / Claude / ChatGPT MCP URL</label>
         <div class="copy-row">
           <input id="mcpUrl" type="text" readonly value="{html.escape(mcp_url)}" />
           <button type="button" onclick="copyVal('mcpUrl', this)">Copy</button>
         </div>
-        <label>Portable Token (for ChatGPT Bearer Auth or <code>APPSTRAIL_TOKEN</code>)</label>
+        <label>Portable Bearer Token</label>
         <div class="copy-row">
           <input id="tokVal" type="text" readonly value="{html.escape(connected_token)}" />
           <button type="button" onclick="copyVal('tokVal', this)">Copy</button>
@@ -110,8 +153,19 @@ def _render_login_html(
           {hidden_html}
           <label for="email">Appstrail Email</label>
           <input id="email" name="email" type="email" required placeholder="you@appstrail.com" autofocus />
-          <label for="password">Password</label>
+          <label for="password">Appstrail Password</label>
           <input id="password" name="password" type="password" required placeholder="••••••••" />
+
+          <div class="divider">Optional: Connect Atlassian Jira (Read-Only)</div>
+          <label for="jira_url">Jira Site URL</label>
+          <input id="jira_url" name="jira_url" type="text" value="https://appstrail.atlassian.net" />
+          <label for="jira_email">Jira Email (defaults to Appstrail email)</label>
+          <input id="jira_email" name="jira_email" type="email" placeholder="you@appstrail.com" />
+          <label for="jira_token">
+            Jira API Token (<a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create token</a>)
+          </label>
+          <input id="jira_token" name="jira_token" type="password" placeholder="Optional — paste Atlassian API token" />
+
           <button class="primary" type="submit">Sign In &amp; Connect</button>
         </form>
         """
@@ -126,14 +180,18 @@ def _render_login_html(
     body {{ font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0;
            display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }}
     .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 28px;
-             width: 100%; max-width: 440px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }}
+             width: 100%; max-width: 460px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }}
     h1 {{ font-size: 1.25rem; margin: 0 0 6px; color: #fff; }}
-    p.sub {{ font-size: 0.9rem; color: #94a3b8; margin: 0 0 20px; }}
+    p.sub {{ font-size: 0.9rem; color: #94a3b8; margin: 0 0 18px; }}
     label {{ display: block; font-size: 0.8rem; color: #cbd5e1; margin: 12px 0 6px; }}
+    label a {{ color: #60a5fa; text-decoration: none; }}
+    label a:hover {{ text-decoration: underline; }}
     input[type=email], input[type=password], input[type=text] {{
       width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
-      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.95rem;
+      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.92rem;
     }}
+    .divider {{ margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid #334155;
+                font-size: 0.78rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; }}
     button.primary {{
       width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px;
       background: #3b82f6; color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer;
@@ -155,15 +213,31 @@ def _render_login_html(
 </html>"""
 
 
-# ---------------------------------------------------------------------------
-# Web Token Portal (/)
-# ---------------------------------------------------------------------------
+def _authenticate_and_bundle(
+    email: str,
+    password: str,
+    jira_url: str,
+    jira_email: str,
+    jira_token: str,
+) -> Tuple[str, str, bool]:
+    client = AppstrailClient(persist=False)
+    info = client.login(email, password)
+    rt = client.export_token()
+    j_tok = jira_token.strip()
+    j_url = (jira_url or "https://appstrail.atlassian.net").strip()
+    j_email = (jira_email or email).strip()
+    if j_tok:
+        JiraClient(base_url=j_url, email=j_email, api_token=j_tok).myself()
+    bundle = encode_token_bundle(rt=rt, jira_url=j_url, jira_email=j_email, jira_token=j_tok)
+    return bundle, str(info.get("email") or email), bool(j_tok)
+
+
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home_login_page(request: Request) -> HTMLResponse:
     return HTMLResponse(
         _render_login_html(
-            title="Appstrail Timesheets Connector",
-            subtitle="Sign in with your Appstrail account to generate your Gemini / ChatGPT connection link.",
+            title="Timesheets - Jira",
+            subtitle="Sign in to Appstrail Timesheets and optionally connect read-only Atlassian Jira.",
             action="/",
             base_url=_base_url(request),
         )
@@ -175,16 +249,19 @@ def home_login_submit(
     request: Request,
     email: str = Form(...),
     password: str = Form(...),
+    jira_url: str = Form("https://appstrail.atlassian.net"),
+    jira_email: str = Form(""),
+    jira_token: str = Form(""),
 ) -> HTMLResponse:
-    client = AppstrailClient(persist=False)
     try:
-        info = client.login(email, password)
-        tok = client.export_token()
-    except AuthError as exc:
+        bundle, user_email, has_jira = _authenticate_and_bundle(
+            email, password, jira_url, jira_email, jira_token
+        )
+    except (AuthError, JiraError) as exc:
         return HTMLResponse(
             _render_login_html(
-                title="Appstrail Timesheets Connector",
-                subtitle="Sign in with your Appstrail account to generate your Gemini / ChatGPT connection link.",
+                title="Timesheets - Jira",
+                subtitle="Sign in to Appstrail Timesheets and optionally connect read-only Atlassian Jira.",
                 error=str(exc),
                 action="/",
                 base_url=_base_url(request),
@@ -193,18 +270,16 @@ def home_login_submit(
         )
     return HTMLResponse(
         _render_login_html(
-            title="Appstrail Timesheets Connected",
-            subtitle="Copy your MCP URL for Gemini Web or your token for ChatGPT.",
-            connected_token=tok,
-            connected_email=str(info.get("email") or email),
+            title="Timesheets - Jira Connected",
+            subtitle="Copy your MCP URL for Gemini/Claude/ChatGPT or your Bearer token.",
+            connected_token=bundle,
+            connected_email=user_email,
+            jira_connected=has_jira,
             base_url=_base_url(request),
         )
     )
 
 
-# ---------------------------------------------------------------------------
-# OAuth 2.0 Discovery & PKCE Endpoints for Gemini Web / MCP Clients
-# ---------------------------------------------------------------------------
 @router.get("/.well-known/oauth-protected-resource", include_in_schema=False)
 @router.get("/.well-known/oauth-protected-resource/mcp", include_in_schema=False)
 def oauth_protected_resource(request: Request) -> JSONResponse:
@@ -243,7 +318,7 @@ async def oauth_register(request: Request) -> JSONResponse:
         body = {}
     return JSONResponse(
         {
-            "client_id": "appstrail-mcp-public-client",
+            "client_id": "timesheets-jira-mcp-client",
             "client_name": body.get("client_name", "MCP Client"),
             "redirect_uris": body.get("redirect_uris", []),
             "grant_types": ["authorization_code"],
@@ -264,8 +339,8 @@ def oauth_authorize_get(
 ) -> HTMLResponse:
     return HTMLResponse(
         _render_login_html(
-            title="Sign in to Appstrail Timesheets",
-            subtitle="Authorize your AI assistant to access your Appstrail timesheets.",
+            title="Timesheets - Jira",
+            subtitle="Authorize your AI assistant to access Appstrail Timesheets & read-only Jira.",
             action="/oauth/authorize",
             hidden_fields={
                 "redirect_uri": redirect_uri,
@@ -282,21 +357,24 @@ def oauth_authorize_get(
 def oauth_authorize_post(
     email: str = Form(...),
     password: str = Form(...),
+    jira_url: str = Form("https://appstrail.atlassian.net"),
+    jira_email: str = Form(""),
+    jira_token: str = Form(""),
     redirect_uri: str = Form(...),
     state: str = Form(""),
     code_challenge: str = Form(""),
     code_challenge_method: str = Form("S256"),
     client_id: str = Form(""),
 ):
-    client = AppstrailClient(persist=False)
     try:
-        client.login(email, password)
-        rt = client.export_token()
-    except AuthError as exc:
+        bundle, _, _ = _authenticate_and_bundle(
+            email, password, jira_url, jira_email, jira_token
+        )
+    except (AuthError, JiraError) as exc:
         return HTMLResponse(
             _render_login_html(
-                title="Sign in to Appstrail Timesheets",
-                subtitle="Authorize your AI assistant to access your Appstrail timesheets.",
+                title="Timesheets - Jira",
+                subtitle="Authorize your AI assistant to access Appstrail Timesheets & read-only Jira.",
                 error=str(exc),
                 action="/oauth/authorize",
                 hidden_fields={
@@ -312,7 +390,7 @@ def oauth_authorize_post(
 
     code = _sign_code(
         {
-            "rt": rt,
+            "rt": bundle,
             "redirect_uri": redirect_uri,
             "cc": code_challenge,
             "ccm": code_challenge_method,
