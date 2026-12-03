@@ -276,11 +276,13 @@ def main() -> None:
     if args.transport == "stdio":
         mcp.run(transport="stdio")
     else:
-        # Configure host/port on MCPServer settings if available
-        if hasattr(mcp, "settings"):
-            mcp.settings.host = args.host
-            mcp.settings.port = args.port
-        mcp.run(transport=args.transport)
+        try:
+            mcp.run(transport=args.transport, host=args.host, port=args.port)
+        except TypeError:  # pragma: no cover - mcp < 2.0 fallback
+            if hasattr(mcp, "settings"):
+                mcp.settings.host = args.host
+                mcp.settings.port = args.port
+            mcp.run(transport=args.transport)
 
 
 if __name__ == "__main__":
